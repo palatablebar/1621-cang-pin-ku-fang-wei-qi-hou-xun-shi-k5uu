@@ -15,6 +15,8 @@ from .sensor_transitions.service import drift
 from .sensor_transitions.coverage import confidence, missing_alignment
 from .custodian_rounds.contracts import Candidate, Scenario
 from .custodian_rounds.service import allocate, draft
+from .loan_window.modes import CABINET_GROUPING, LOAN_NOON
+from .loan_window.service import allocate_loan, group_trace
 from .vault_dossier.service import decision_line, freeze
 from .vault_dossier.briefing import summarize, tally
 
@@ -74,6 +76,8 @@ def preview(content: bytes, scenario: Scenario, windows: Windows = Windows()):
     batch = prepare_batch(content,windows)
     if scenario.region and scenario.region not in batch.shift.by_region:
         raise ValueError('所选片区在当班批次中没有单据')
+    if scenario.grouping == CABINET_GROUPING:
+        return loan_preview(batch, scenario, windows)
     schedule = allocate(batch.candidates,scenario)
     report = batch.report
     isolated = [asdict(row) for row in report.rejected]
@@ -99,3 +103,44 @@ def preview(content: bytes, scenario: Scenario, windows: Windows = Windows()):
                'coverage':confidence(decisions,batch.replay.points), 'visibility':exposure(report.tickets,batch.vintage,windows),
                'business':tally(decisions)}
     return freeze(report.dataset_hash,batch.fitted.signature,batch.shift.readiness,payload)
+
+
+def loan_preview(batch: PreparedBatch, scenario: Scenario, windows: Windows):
+    """临展借出午前窗：柜组一次开柜编排，复用同一模型预测与发布冻结入口。"""
+    if scenario.stop > LOAN_NOON:
+        raise ValueError('临展借出只保留午前窗，服务截止不得晚于 12:00（720 分钟）')
+    plan = allocate_loan(batch.candidates, scenario)
+    report = batch.report
+    isolated = [asdict(row) for row in report.rejected]
+    trace = group_trace(plan)
+    decisions = [decision_line(row) for row in plan.rows]
+    for line in decisions:
+        line['business_evidence'] = summarize(line)
+        if line['key'] in trace:
+            line['loan_group'] = trace[line['key']]
+    counts = {status: sum(row['status'] == status for row in decisions)
+              for status in ('booked', 'wait', 'manual', 'normal', 'locked')}
+    model = describe(batch.fitted)
+    signal_support = compare_support((candidate.draft.signal for candidate in batch.candidates), batch.profile)
+    shift = batch.shift.view()
+    if missing_alignment(signal_support, shift):
+        raise RuntimeError('单据缺测与漂移统计无法对账')
+    payload = {'context': {'title': TITLE, 'target': TARGET, 'estimate_type': MODE, 'resource': RESOURCE,
+                           'workflow': WORKFLOW, 'fields': [asdict(field) for field in FIELDS],
+                           'features': list(SIGNAL_NAMES)},
+               'windows': windows.bounds(), 'scenario': scenario_view(scenario),
+               'ledger': {'booked_units': plan.used, 'free_units': plan.left, 'reserved_units': plan.protected,
+                          'by_region': plan.by_region, 'by_resource': plan.by_resource, 'status_counts': counts},
+               'decisions': decisions, 'cohorts': temporal_report(batch.vintage), 'model': model,
+               'replay': batch.replay.report(), 'holdout_points': baseline_rows(batch), 'drift': shift,
+               'intake': {**report.counts(), 'isolation_reasons': isolation_counts(report),
+                          'rejected': isolated[:100]},
+               'features': profile_evidence(batch.profile), 'signal_support': signal_support,
+               'coverage': confidence(decisions, batch.replay.points),
+               'visibility': exposure(report.tickets, batch.vintage, windows),
+               'business': tally(decisions),
+               'loan_window': {'noon_cutoff': LOAN_NOON, 'grouping': CABINET_GROUPING,
+                               'cabinet_groups': [group.view() for group in plan.groups],
+                               'booked_groups': sum(group.state == 'booked' for group in plan.groups),
+                               'waiting_groups': sum(group.state == 'wait' for group in plan.groups)}}
+    return freeze(report.dataset_hash, batch.fitted.signature, batch.shift.readiness, payload)

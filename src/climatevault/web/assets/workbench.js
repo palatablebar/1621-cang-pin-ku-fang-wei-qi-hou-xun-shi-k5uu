@@ -6,7 +6,8 @@ const ui = {
   quota: find('#quota'), reserve: find('#reserve'), region: find('#region'), status: find('#status'),
   queue: find('#queue'), detail: find('#detail'), filter: find('#filter'), search: find('#search'),
   chart: find('#chart'), stats: find('#kpis'), replay: find('#replay-data'),
-  start: find('#start'), stop: find('#stop'), publish: find('#publish'), download: find('#download')
+  start: find('#start'), stop: find('#stop'), grouping: find('#grouping'),
+  publish: find('#publish'), download: find('#download')
 };
 const fmt = new Intl.NumberFormat('zh-CN', {maximumFractionDigits: 2});
 const statuses = {booked:'已安排', wait:'候补待排', manual:'待人工核实', locked:'已锁定', normal:'常规处置'};
@@ -43,12 +44,14 @@ async function request(path, payload) {
 
 function capture() {
   return {budget:ui.quota.valueAsNumber,reserve:ui.reserve.valueAsNumber,
-          region:ui.region.value || null,start:ui.start.valueAsNumber,stop:ui.stop.valueAsNumber};
+          region:ui.region.value || null,start:ui.start.valueAsNumber,stop:ui.stop.valueAsNumber,
+          grouping:ui.grouping.value};
 }
 
 function showScenario(scenario) {
   for (const [element, value] of [[ui.quota,scenario.budget],[ui.reserve,scenario.reserve],
-    [ui.start,scenario.start],[ui.stop,scenario.stop],[ui.region,scenario.region || '']]) {
+    [ui.start,scenario.start],[ui.stop,scenario.stop],[ui.region,scenario.region || ''],
+    [ui.grouping,scenario.grouping || 'ticket']]) {
     element.value = value;
   }
 }
@@ -86,6 +89,17 @@ function renderDetail(row) {
   const entries = [[modeOf(data),mark(row.estimate)],['本轮分派',`${row.units} / ${row.requested}`],
     ['确认窗口',row.start === null ? '未排定' : `${time(row.start)}–${time(row.end)}`],['单据版本',`第 ${row.revision} 版`]];
   entries.forEach(([name,value]) => { metrics.append(node('dt',name),node('dd',value)); });
+  if (row.loan_group) {
+    const loan = node('dl','','facts loan-trace');
+    const trace = [['柜组开柜档',`${row.loan_group.cabinet} · ${row.loan_group.group_id}`],
+      ['同档时段',row.loan_group.slot_start === null ? '候补未排' : `${time(row.loan_group.slot_start)}–${time(row.loan_group.slot_end)}`],
+      ['组内最高时长',`${row.loan_group.group_duration_minutes} 分钟`],
+      ['组内最高监测',`${row.loan_group.group_charged_units} 单元（锚定 ${row.loan_group.anchor_key}）`],
+      ['同柜单据数',`${row.loan_group.member_count} 单`]];
+    trace.forEach(([name,value]) => loan.append(node('dt',name),node('dd',value)));
+    metrics.append(node('dt','临展柜组'),node('dd','见下'));
+    head.after(loan);
+  }
   const reason = node('p',row.reason,'disposition');
   const raw = node('details','','measures');
   raw.append(node('summary','现场读数和预测依据'));
@@ -190,7 +204,10 @@ function render(response) {
   filterRows();
   modified = false;
   setPending(false);
-  announce(`预览 ${response.id.slice(0,8)} · 归档第 ${response.revision} 版${data.readiness==='blocked' ? ' · 暂停发布' : ''}`);
+  const loanNote = data.loan_window
+    ? ` · 柜组开柜 ${data.loan_window.booked_groups} 档已排 / ${data.loan_window.waiting_groups} 组候补（午前截止 ${time(data.loan_window.noon_cutoff)}）`
+    : '';
+  announce(`预览 ${response.id.slice(0,8)} · 归档第 ${response.revision} 版${loanNote}${data.readiness==='blocked' ? ' · 暂停发布' : ''}`);
 }
 
 form.addEventListener('input', () => { modified = true; setPending(pending); });

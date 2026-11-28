@@ -79,9 +79,17 @@ def manifest(payload: dict) -> str:
     result = StringIO(newline='')
     csv = writer(result)
     base = ('key','region','pool','revision','action','status','reason','estimate','requested','units','start','end','resource')
-    csv.writerow((*base,*(field.key for field in FIELDS),'work_quantity','exposure_quantity','source_sha256','model_hash'))
+    loan_columns = ('loan_group_id','loan_cabinet','loan_anchor','group_charged_units')
+    has_loan = any(row.get('loan_group') for row in payload['decisions'])
+    header = (*base,*(loan_columns if has_loan else ()),*(field.key for field in FIELDS),
+              'work_quantity','exposure_quantity','source_sha256','model_hash')
+    csv.writerow(header)
     for row in payload['decisions']:
         cells = [row[key] for key in base]
+        if has_loan:
+            trace = row.get('loan_group') or {}
+            cells.extend([trace.get('group_id'),trace.get('cabinet'),trace.get('anchor_key'),
+                          trace.get('group_charged_units')])
         cells.extend(row['raw'][field.key] for field in FIELDS)
         note = row['business_evidence']
         cells.extend([note['work'],note['exposure'],payload['source_sha256'],payload['model_hash']])

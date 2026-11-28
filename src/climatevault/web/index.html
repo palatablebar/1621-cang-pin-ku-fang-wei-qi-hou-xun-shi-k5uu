@@ -5,6 +5,7 @@
 <label><span>巡视半小时</span><input aria-label="总额度" id="quota" type="number" value="10" min="0" max="10000" required></label>
 <label><span>预留量</span><input aria-label="预留量" id="reserve" type="number" value="0" min="0" max="10000" required></label>
 <label><span>片区</span><select id="region" aria-label="片区"><option value="">全部片区</option></select></label>
+<label><span>开柜编排</span><select id="grouping" aria-label="开柜编排方式"><option value="ticket">逐单派工</option><option value="cabinet">临展柜组一次开柜（午前窗）</option></select></label>
 <details><summary>班次窗口</summary><div class="window-fields"><label><span>起始分钟</span><input id="start" type="number" min="0" max="1439" required value="360"></label><label><span>结束分钟</span><input id="stop" type="number" min="1" max="1440" required value="1005"></label></div></details>
 <button type="submit" class="primary">重算方案</button></form><aside class="panel case-sheet" aria-label="单据详情"><div class="section-head"><h2>巡视记录明细</h2></div><div id="detail"></div></aside></div><section class="panel has-queue" id="records"><div class="section-head"><h2>库房巡查单</h2><span id="result-count"></span></div>
 <div class="queue-tools"><input id="search" aria-label="搜索单据" placeholder="搜索单据或片区"><select aria-label="按处置筛选" id="filter">

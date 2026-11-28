@@ -2,6 +2,8 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from os import getenv
 
+from typing import Literal
+
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
@@ -11,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from .settings import ALGORITHM, DEFAULT_BUDGET, SAMPLE_NAME, TITLE
 from .vault_observations.service import MAX_BYTES, inspect_feed, isolation_counts
 from .custodian_rounds.contracts import Disposition, Scenario
+from .loan_window.modes import CABINET_GROUPING, TICKET_GROUPING
 from .vault_dossier.contracts import PublicationBlocked, StalePublication
 from .vault_dossier.service import from_archive, history, latest, manifest, publish
 from .process import load_path, preview
@@ -24,9 +27,10 @@ class WhatIf(BaseModel):
     region: str | None = Field(None,max_length=28)
     start: int = Field(360,ge=0,le=1439,strict=True)
     stop: int = Field(1005,gt=0,le=1440,strict=True)
+    grouping: Literal['ticket','cabinet'] = TICKET_GROUPING
 
     def scenario(self) -> Scenario:
-        return Scenario(self.budget,self.reserve,self.region,self.start,self.stop)
+        return Scenario(self.budget,self.reserve,self.region,self.start,self.stop,self.grouping)
 
 
 class Comparison(BaseModel):

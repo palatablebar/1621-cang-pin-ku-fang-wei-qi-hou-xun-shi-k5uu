@@ -26,6 +26,8 @@ def parser() -> ArgumentParser:
         params.add_argument('--region')
         params.add_argument('--start',type=int,default=360)
         params.add_argument('--stop',type=int,default=1005)
+        params.add_argument('--grouping',choices=('ticket','cabinet'),default='ticket',
+                            help='cabinet 启用临展借出柜组一次开柜（午前窗 stop≤720）')
         params.add_argument('--asof',type=int,default=126)
         if name=='manifest':
             params.add_argument('--output',type=Path)
@@ -61,7 +63,7 @@ def run(argv=None) -> int:
             proposed = Scenario(args.to_budget,args.reserve,args.region)
             print(as_json(inspect_tradeoff(load_path(args.source),original,proposed)))
             return 0
-        scenario = Scenario(args.budget,args.reserve,args.region,args.start,args.stop)
+        scenario = Scenario(args.budget,args.reserve,args.region,args.start,args.stop,args.grouping)
         result = preview(load_path(args.source),scenario,Windows(asof=args.asof))
         if args.command=='publish':
             if args.id!=result.identifier:

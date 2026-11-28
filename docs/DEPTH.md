@@ -14,6 +14,7 @@ AI/ML / 传统ML · 中型
 | M6 | `sensor_transitions` | 识别缺测、未建档与分布变动 | `src/climatevault/sensor_transitions/contracts.py` `src/climatevault/sensor_transitions/distribution.py` `src/climatevault/sensor_transitions/service.py` | `tests/test_sensor_transitions.py` |
 | M7 | `custodian_rounds` | 按业务规则锁定和分派资源 | `src/climatevault/custodian_rounds/contracts.py` `src/climatevault/custodian_rounds/domain.py` `src/climatevault/custodian_rounds/service.py` | `tests/test_custodian_rounds.py` |
 | M8 | `vault_dossier` | 按版本发布、导出、回查与对账 | `src/climatevault/vault_dossier/contracts.py` `src/climatevault/vault_dossier/storage.py` `src/climatevault/vault_dossier/service.py` | `tests/test_vault_dossier.py` |
+| M9 | `loan_window` | 临展午前窗柜组一次开柜、整组候补与逐单追溯 | `src/climatevault/loan_window/contracts.py` `src/climatevault/loan_window/modes.py` `src/climatevault/loan_window/service.py` | `tests/test_loan_window.py` |
 
 ## 高风险边界
 
@@ -29,3 +30,7 @@ AI/ML / 传统ML · 中型
 | TRAP-44 | 未建档片区会拒识，异常流量高时禁止发布 | `src/climatevault/sensor_transitions/service.py` | `tests/test_sensor_transitions.py::test_unseen_blocks_when_majority` |
 | TRAP-53 | 批中相邻样本不改变单条评分 | `src/climatevault/humidity_envelope/service.py` | `tests/test_humidity_envelope.py::test_point_invariance` |
 | TRAP-54 | 账簿参数变化会改变模型摘要并重算 | `src/climatevault/humidity_envelope/service.py` | `tests/test_humidity_envelope.py::test_fitted_signature_tracks_source` |
+| TRAP-61 | 柜组共同窗放不下任一单时整组候补，不拆排 | `src/climatevault/loan_window/service.py` | `tests/test_loan_window.py::test_any_member_without_common_window_moves_whole_group_to_wait` |
+| TRAP-62 | 同柜组按组内最高时长与监测单元执行，高风险不降级 | `src/climatevault/loan_window/service.py` | `tests/test_loan_window.py::test_group_uses_highest_duration_and_monitoring_without_downgrade` |
+| TRAP-63 | 柜组开柜截止不得越过午前窗 720 | `src/climatevault/loan_window/service.py` | `tests/test_loan_window.py::test_noon_window_is_a_hard_guard` |
+| TRAP-64 | 同批柜组编排重跑逐单一致且可按原组合回查 | `src/climatevault/process.py` | `tests/test_loan_window.py::test_preview_rerun_is_stable_and_every_booking_traceable` |

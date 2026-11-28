@@ -21,4 +21,14 @@ docker compose exec -T app pytest -q -p no:cacheprovider
 通过 `SOURCE_FILE` 指定自备 CSV，在隔离环境中使用 `DISPATCH_STORE` 指向独立归档目录。
 `docker compose down` 停止服务，已发布记录保存在 Compose 的归档卷中。
 
+### 临展借出午前窗（柜组一次开柜）
+
+临展借出只剩午前窗时，用柜组编排把同柜多张复测单合并为一次开柜，避免各占一次额度：
+
+```sh
+python -m climatevault.cli preview --budget 12 --start 360 --stop 720 --grouping cabinet
+```
+
+`grouping=cabinet` 要求 `stop≤720`；同柜组按组内最高时长与监测单元执行、逐单保留风险等级，任一单进不了共同窗则整组候补不拆排。结果见 `loan_window.cabinet_groups` 与逐单 `loan_group` 追溯，发布与回查仍走 `/api/publish`、`/api/ledger/{id}`。工作台表单的「开柜编排」可直接切换。
+
 [数据和模型契约](docs/SPEC.md) · [操作与处置流程](docs/OPERATIONS.md) · [回归索引](docs/DEPTH.md)
